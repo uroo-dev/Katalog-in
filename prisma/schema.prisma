@@ -1,0 +1,227 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String   @map("password")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  stores Store[]
+
+  @@map("users")
+}
+
+model Store {
+  id               String   @id @default(cuid())
+  ownerId          String   @map("owner_id")
+  name             String
+  slug             String   @unique
+  waNumber         String   @map("wa_number")
+  bio              String?  @db.VarChar(160)
+  logoPath         String?  @map("logo_path")
+  isOpen           Boolean  @default(true) @map("is_open")
+  openHours        Json?    @map("open_hours")
+  orderExpiryHours Int      @default(24) @map("order_expiry_hours")
+  minOrder         Int      @default(0) @map("min_order")
+  paymentInfo      Json?    @map("payment_info")
+  themeConfig      Json?    @map("theme_config")
+  metaTitle        String?  @map("meta_title")
+  metaDescription  String?  @map("meta_description")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  owner         User                @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  links         StoreLink[]
+  slugRedirects StoreSlugRedirect[]
+  categories    Category[]
+  products      Product[]
+  orders        Order[]
+  events        Event[]
+
+  @@index([ownerId])
+  @@map("stores")
+}
+
+model StoreSlugRedirect {
+  id        String   @id @default(cuid())
+  storeId   String   @map("store_id")
+  oldSlug   String   @unique @map("old_slug")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@index([storeId])
+  @@map("store_slug_redirects")
+}
+
+model StoreLink {
+  id         String   @id @default(cuid())
+  storeId    String   @map("store_id")
+  type       String
+  label      String
+  url        String
+  sortOrder  Int      @default(0) @map("sort_order")
+  isVisible  Boolean  @default(true) @map("is_visible")
+  clickCount Int      @default(0) @map("click_count")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@index([storeId, sortOrder])
+  @@map("store_links")
+}
+
+model Category {
+  id        String   @id @default(cuid())
+  storeId   String   @map("store_id")
+  name      String
+  slug      String
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  store    Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  products Product[]
+
+  @@unique([storeId, slug])
+  @@index([storeId, sortOrder])
+  @@map("categories")
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  storeId     String   @map("store_id")
+  categoryId  String?  @map("category_id")
+  name        String
+  slug        String
+  description String?  @db.Text
+  basePrice   Int      @map("base_price")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  store    Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  category Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  images   ProductImage[]
+  variants Variant[]
+
+  @@unique([storeId, slug])
+  @@index([storeId, isActive])
+  @@map("products")
+}
+
+model ProductImage {
+  id        String   @id @default(cuid())
+  productId String   @map("product_id")
+  path      String
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, sortOrder])
+  @@map("product_images")
+}
+
+model Variant {
+  id        String   @id @default(cuid())
+  productId String   @map("product_id")
+  name      String
+  sku       String?
+  price     Int?
+  stock     Int?
+  isActive  Boolean  @default(true) @map("is_active")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  orderItems OrderItem[]
+
+  @@index([productId, sortOrder])
+  @@map("variants")
+}
+
+model Order {
+  id             String   @id @default(cuid())
+  storeId        String   @map("store_id")
+  code           String   @unique @db.VarChar(10)
+  seqNo          Int      @map("seq_no")
+  buyerName      String   @map("buyer_name")
+  buyerWa        String   @map("buyer_wa")
+  fulfillment    String
+  address        String?  @db.Text
+  note           String?  @db.VarChar(300)
+  subtotal       Int
+  total          Int
+  status         String   @default("menunggu")
+  expiresAt      DateTime @map("expires_at")
+  idempotencyKey String   @map("idempotency_key")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  store      Store            @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  items      OrderItem[]
+  statusLogs OrderStatusLog[]
+
+  @@unique([storeId, idempotencyKey])
+  @@unique([storeId, seqNo])
+  @@index([storeId, createdAt])
+  @@index([status, expiresAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id          String  @id @default(cuid())
+  orderId     String  @map("order_id")
+  variantId   String? @map("variant_id")
+  productName String  @map("product_name")
+  variantName String  @map("variant_name")
+  unitPrice   Int     @map("unit_price")
+  qty         Int
+  lineTotal   Int     @map("line_total")
+
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variant Variant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+model OrderStatusLog {
+  id         String   @id @default(cuid())
+  orderId    String   @map("order_id")
+  fromStatus String?  @map("from_status")
+  toStatus   String   @map("to_status")
+  actorType  String   @map("actor_type")
+  actorId    String?  @map("actor_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+  @@map("order_status_logs")
+}
+
+model Event {
+  id        String   @id @default(cuid())
+  storeId   String   @map("store_id")
+  type      String
+  targetId  String?  @map("target_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@index([storeId, type, createdAt])
+  @@map("events")
+}

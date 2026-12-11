@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Next.js
+.next/
+out/
+build/
+next-env.d.ts
+tsconfig.tsbuildinfo
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# Local Postgres dev data
+.pgdata/
+.pgsock/
+postgres.log
+
+# Uploads & Logs
+storage/uploads/*
+!storage/uploads/.gitkeep
+*.log
+coverage/

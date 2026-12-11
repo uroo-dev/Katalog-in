@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: katalogin-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: katalogin
+      POSTGRES_PASSWORD: katalogin_dev
+      POSTGRES_DB: katalogin
+    ports:
+      - "5432:5432"
+    volumes:
+      - katalogin_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U katalogin -d katalogin"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  katalogin_pgdata:
